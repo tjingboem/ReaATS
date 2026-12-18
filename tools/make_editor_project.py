@@ -11,7 +11,7 @@ would hide the new elements (and a later export would drop them).
 import json
 import sys
 
-STORAGE_VERSION = 4
+STORAGE_VERSION = 5
 
 
 def q(s):

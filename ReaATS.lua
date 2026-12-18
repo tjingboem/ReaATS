@@ -2732,6 +2732,49 @@ function W.draw_notes_button()
   gfx.drawstr(label)
 end
 
+-- TO ReaCat (tjingboem, 18 Dec 2026: "selecting one partial and export the movements of such a partial to ReaCat"; frequency and amplitude, values as
+-- they are, scaling is the receiver's; silent frames left out, the curve holds across them): lib/ats_reacat.lua makes the two curves from the ONE partial
+-- that is selected (Ctrl+click selects a whole partial; a box selects a stretch of it), in the channel that is shown. Each goes to the catalogue with
+-- `range` = { lowest, highest } and `unit` (Hz, amplitude), so a receiver that offers "Original range" gets the real values. `beats` = the length at the
+-- tempo at the edit cursor. ReaCat is optional: without lib/ReaCat.lua the button says so.
+W.reacat_build = dofile(script_dir .. "/lib/ats_reacat.lua")
+function W.reacat_rect() return W.lay("btn_reacat_s") end
+function W.draw_reacat_button()
+  local x, y, w, h = W.reacat_rect()
+  gfx.set(0.16, 0.30, 0.22, 1)                                              -- (green: the colour of the catalogue's own window)
+  W.rfill(x, y, w, h)
+  gfx.set(0.50, 0.85, 0.62, 1)
+  W.rline(x, y, w, h)
+  local label = W.btn_label("btn_reacat_s", "TO ReaCat")
+  W.fit(label, w, 14)
+  gfx.set(0.92, 1, 0.94, 1)
+  gfx.x = x + (w - gfx.measurestr(label)) / 2
+  gfx.y = y + 2
+  gfx.drawstr(label)
+end
+function W.send_reacat()
+  if not data then set_status("open a file first"); return end
+  if W.ReaCat == nil then
+    local ok, Cat = pcall(dofile, script_dir .. "/lib/ReaCat.lua")
+    W.ReaCat = (ok and type(Cat) == "table" and Cat.send) and Cat or false
+  end
+  if not W.ReaCat then set_status("TO ReaCat: lib/ReaCat.lua is missing (install ReaCat's library next to ReaATS)"); return end
+  local res, msg = W.reacat_build.build(data, sel)
+  if not res then set_status("TO ReaCat: " .. msg); return end
+  local stem = (fname or "sound"):match("([^/\\]+)$"):gsub("%.ats$", "")
+  local base = string.format("%s partial %d", stem, res.partial)
+  local bpm = reaper.TimeMap_GetDividedBpmAtTime and reaper.TimeMap_GetDividedBpmAtTime(reaper.GetCursorPosition()) or 120
+  local beats = res.seconds * bpm / 60
+  local note = string.format("ReaATS: partial %d of %s, %.3f s to %.3f s (%d sounding frames; silent frames left out, the curve holds across them)",
+    res.partial, stem .. ".ats", res.t0, res.t1, res.frames)
+  local id1, e1 = W.ReaCat.send{ kind = "curve", source = "ReaATS", name = base .. " frequency", points = res.freq.points, beats = beats,
+    range = { res.freq.lo, res.freq.hi }, unit = "Hz", tags = "partial,frequency", note = note }
+  local id2, e2 = W.ReaCat.send{ kind = "curve", source = "ReaATS", name = base .. " amplitude", points = res.amp.points, beats = beats,
+    range = { res.amp.lo, res.amp.hi }, unit = "amplitude", tags = "partial,amplitude", note = note }
+  if not id1 or not id2 then set_status("TO ReaCat failed: " .. tostring(e1 or e2)); return end
+  set_status(string.format("sent to ReaCat: %s frequency (%.1f - %.1f Hz) and amplitude, %d points, %.2f s", base, res.freq.lo, res.freq.hi, res.frames, res.seconds))
+end
+
 function W.notes_to_reaper(res)
   local pos = reaper.GetCursorPosition()
   reaper.Undo_BeginBlock()
@@ -4279,6 +4322,7 @@ local function draw_header(px, py, pw, ph, plain)
     draw_print_button()
     draw_export_button()
     W.draw_notes_button()
+    W.draw_reacat_button()
     draw_analyse_button()
     draw_channel_buttons()
     if pending then                                              -- how far the sound is, under the button it belongs to
@@ -4948,6 +4992,8 @@ local function handle_input(px, py, pw, ph)
       showing_analysis = true
     elseif data and (function() local nx, ny, nw, nh = W.notes_rect(); return mx >= nx and mx < nx + nw and my >= ny and my < ny + nh end)() then
       W.export_notes()
+    elseif data and (function() local rx, ry, rw, rh = W.reacat_rect(); return mx >= rx and mx < rx + rw and my >= ry and my < ry + rh end)() then
+      W.send_reacat()
     elseif data and (function()
         local mx2, my2, mw2, mh2 = W.max_partials_rect()
         return any_sel() and mx >= mx2 and mx < mx2 + mw2 and my >= my2 and my < my2 + mh2
