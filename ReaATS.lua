@@ -1566,6 +1566,8 @@ finish_print = function(p, job)
     local take = reaper.GetActiveTake(item)
     if take then W.tag_item(item, take, "ReaATS " .. (wav:match("([^/\\]+)$") or wav)) end
   end
+  W.journal_write(item, "Print", { file = (ats_path:match("([^/\\]+)$") or ats_path), from = string.format("%.3f s", job.t_start or 0),
+    length = string.format("%.2f s", dur), layers = mode, channels = nch, synthesis = p.engine or "Lua", wav = (wav:match("([^/\\]+)$") or wav) })
   reaper.Undo_EndBlock("ReaATS print", -1)
   reaper.UpdateArrange()
   local limited = (job.gain_db and job.gain_db < -0.005) and string.format("; turned down %.1f dB to stay under -1 dBFS", -job.gain_db) or ""
@@ -2738,6 +2740,14 @@ end
 -- `range` = { lowest, highest } and `unit` (Hz, amplitude), so a receiver that offers "Original range" gets the real values. `beats` = the length at the
 -- tempo at the edit cursor. ReaCat is optional: without lib/ReaCat.lua the button says so.
 W.reacat_build = dofile(script_dir .. "/lib/ats_reacat.lua")
+-- Journal (18 Dec 2026, tjingboem: "both, item notes and project notes"): PRINT and EXPORT NOTES write one line into the new item's notes and the
+-- project notes (the SWS Notes window shows both). lib/Journal.lua is a copy of ReaTjingboem/lib/Journal.lua (never edit it here); without it nothing
+-- is written. A failure never stops the print or the export.
+W.journal = (function() local ok, J = pcall(dofile, script_dir .. "/lib/Journal.lua"); return (ok and type(J) == "table") and J or nil end)()
+function W.journal_write(item, action, settings)
+  if not (W.journal and item) then return end
+  pcall(W.journal.write, item, "ReaATS", action, settings)
+end
 function W.reacat_rect() return W.lay("btn_reacat_s") end
 function W.draw_reacat_button()
   local x, y, w, h = W.reacat_rect()
@@ -2798,7 +2808,7 @@ function W.notes_to_reaper(res)
   W.tag_item(item, take, "ReaATS notes")
   reaper.UpdateItemInProject(item)
   reaper.Undo_EndBlock("ReaATS: export notes", -1)
-  return true, made_track
+  return true, made_track, item
 end
 
 -- The panel: the same kind of slider as the gain of the selection (right-click). W.np = { x, y, max, bias, curve, tracks, sel, drag, aud } while it is open
@@ -3002,7 +3012,12 @@ function W.notes_apply()
   if not fh then set_status("export notes: cannot write " .. tostring(err)); return end
   fh:write(W.notes.smf(res))
   fh:close()
-  local placed, made_track = W.notes_to_reaper(res)
+  local placed, made_track, nitem = W.notes_to_reaper(res)
+  if placed then
+    W.journal_write(nitem, "Export notes", { file = (here:match("([^/\\]+)$") or here), notes = #res.notes, partials_found = res.found,
+      channels = res.members, favour = g.bias, envelope = g.curve and "yes" or "no (" .. tostring(W.NOTES_DEFAULT) .. " notes)",
+      source = use_sel and "selection" or "whole sound", midi = (path:match("([^/\\]+)$") or path) })
+  end
   set_status(string.format("%d notes (%d partials found%s) on %d MPE channels%s -> %s", #res.notes, res.found,
     res.dropped > 0 and string.format(", %d weaker left out", res.dropped) or "", res.members,
     (use_sel and ", from the selection" or "") .. (g.curve and ", following the envelope" or ""),
