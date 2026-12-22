@@ -242,7 +242,7 @@ reaper.RecursiveCreateDirectory = function(d) os.execute("mkdir -p '" .. d .. "'
 keep(1, 4, false)
 script.keys = { 19 }; strings = {}; frame(); frame()
 assert(saw("^saved pk_test_edit5?%.ats") or saw("^saved pk_test_edit%.ats"), "saved in the project: " .. tostring(saw("saved")))
-local inproj = io.open(scratch .. "pk_proj/ReaATS/pk_test_edit.ats", "rb")
+local inproj = io.open(scratch .. "pk_proj/Analyses/pk_test_edit.ats", "rb")
 assert(inproj, "the edited copy is in the project's ReaATS folder"); inproj:close()
 os.execute("rm -rf " .. scratch .. "pk_proj")
 reaper.EnumProjects, reaper.RecursiveCreateDirectory = nil, nil

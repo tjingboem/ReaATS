@@ -306,7 +306,7 @@ function M.results_dir()
   if not ok or type(fn) ~= "string" or fn == "" then return nil end
   local folder = fn:match("^(.*)[/\\][^/\\]*$")
   if not folder or folder == "" then return nil end
-  local dir = folder .. "/ReaATS"
+  local dir = folder .. "/Analyses"   -- 22 Dec 2026: was ReaATS (his folder names)
   if reaper.RecursiveCreateDirectory then reaper.RecursiveCreateDirectory(dir, 0) end
   return dir
 end

@@ -246,7 +246,7 @@ os.execute("rm -rf " .. scratch .. "notes_proj; mkdir -p " .. scratch .. "notes_
 reaper.EnumProjects = function() return {}, scratch .. "notes_proj/piece.rpp" end
 reaper.RecursiveCreateDirectory = function(d) os.execute("mkdir -p '" .. d .. "'"); return 1 end
 open_panel(); script.keys = { 13 }; frame(); strings = {}; frame()                    -- (the strings of the frames before are not the status of this export)
-local inproj = scratch .. "notes_proj/ReaATS/notes_test_notes1.mid"
+local inproj = scratch .. "notes_proj/Analyses/notes_test_notes1.mid"
 local f3 = io.open(inproj, "rb"); assert(f3, "the MIDI file is in the project's ReaATS folder"); f3:close()
 assert(not io.open(mid, "rb"), "and not next to the sound")
 assert(saw("^%d+ notes") and not saw("project is not saved"), "no warning when the project is saved: " .. tostring(saw("notes")))

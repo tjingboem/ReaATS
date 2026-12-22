@@ -200,7 +200,7 @@ do
 end
 
 
--- results in the project (11 Nov 2026): the analyses, edits, prints and notes go in <project folder>/ReaATS when the project has a folder
+-- results in the project (11 Nov 2026): the analyses, edits, prints and notes go in <project folder>/Analyses (ReaATS before 22 Dec 2026) when the project has a folder
 do
   local made = {}
   reaper.time_precise = function() return os.clock() end
@@ -213,15 +213,15 @@ do
   check("unsaved: the path stays", p == "/music/voice" and used == false, p)
   check("unsaved: a note says so", page.unsaved_note():find("project is not saved", 1, true) ~= nil)
   reaper.EnumProjects = function() return {}, "/home/me/Songs/piece/piece.rpp" end
-  check("saved: the ReaATS folder in the project folder", page.results_dir() == "/home/me/Songs/piece/ReaATS", page.results_dir())
-  check("the folder is made", made[#made] == "/home/me/Songs/piece/ReaATS", made[#made])
+  check("saved: the Analyses folder in the project folder", page.results_dir() == "/home/me/Songs/piece/Analyses", page.results_dir())
+  check("the folder is made", made[#made] == "/home/me/Songs/piece/Analyses", made[#made])
   p, used = page.relocate("/music/voice_print")
-  check("saved: the same name in that folder", p == "/home/me/Songs/piece/ReaATS/voice_print" and used == true, p)
+  check("saved: the same name in that folder", p == "/home/me/Songs/piece/Analyses/voice_print" and used == true, p)
   check("saved: no note", page.unsaved_note() == "")
   reaper.EnumProjects = function() return {}, "C:\\Music\\piece\\piece.rpp" end
-  check("Windows paths", page.results_dir() == "C:\\Music\\piece/ReaATS", page.results_dir())
+  check("Windows paths", page.results_dir() == "C:\\Music\\piece/Analyses", page.results_dir())
   p = page.relocate("D:\\samples\\voice")
-  check("Windows source: the name only", p == "C:\\Music\\piece/ReaATS/voice", p)
+  check("Windows source: the name only", p == "C:\\Music\\piece/Analyses/voice", p)
   reaper.EnumProjects = function() return {}, "piece.rpp" end
   check("a project file without a folder part", page.results_dir() == nil)
 
@@ -232,7 +232,7 @@ do
                 on_open = function() return true end, set_status = function() end, redraw = function() end, back = function() end }
   local pg = page.new(env)
   pg:set_source("/music/voice.wav")
-  check("the page suggests the file in the project", pg.out == "/proj/ReaATS/voice.ats", pg.out)
+  check("the page suggests the file in the project", pg.out == "/proj/Analyses/voice.ats", pg.out)
   reaper.EnumProjects = nil
   pg:set_source("/music/voice.wav")
   check("without a project folder it is next to the sound", pg.out == "/music/voice.ats", pg.out)

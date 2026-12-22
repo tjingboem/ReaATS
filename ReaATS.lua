@@ -5186,9 +5186,44 @@ function X.any_modified()
   return false
 end
 
+-- [PROJECT-FILES] 22 Dec 2026 (corrections #55): an item keeps the full path of its .ats file, which is wrong on another computer.
+-- A path that does not exist is looked for by its file NAME in the project's Analyses folder (ReaATS before 22 Dec 2026), then in the rest of the project folder
+-- (subfolders, a few levels deep). The analyses of a saved project are in <project>/Analyses already (Analysis.results_dir).
+function X.resolve_ats(path)
+  if type(path) ~= "string" or path == "" or reaper.file_exists(path) then return path end
+  local name = path:match("([^/\\]+)$") or path
+  local ok, _, fn = pcall(reaper.EnumProjects, -1)
+  local folder = ok and type(fn) == "string" and fn:match("^(.*)[/\\][^/\\]*$")
+  if not folder or folder == "" then return path end
+  for _, sub in ipairs({ "/Analyses/", "/ReaATS/" }) do                  -- Analyses since 22 Dec 2026, ReaATS before
+    if reaper.file_exists(folder .. sub .. name) then return folder .. sub .. name end
+  end
+  local function search(dir, depth)
+    local i = 0
+    while true do
+      local f = reaper.EnumerateFiles(dir, i)
+      if not f then break end
+      if f == name then return dir .. "/" .. f end
+      i = i + 1
+    end
+    if depth <= 0 then return nil end
+    i = 0
+    while true do
+      local d = reaper.EnumerateSubdirectories(dir, i)
+      if not d then break end
+      local found = search(dir .. "/" .. d, depth - 1)
+      if found then return found end
+      i = i + 1
+    end
+    return nil
+  end
+  return search(folder, 4) or path
+end
+
 -- Returns true when the settings were applied.
 function X.apply_settings(st)
   if type(st) ~= "table" or type(st.file) ~= "string" then return false end
+  st.file = X.resolve_ats(st.file)                              -- [PROJECT-FILES]
   if not X.file_is_open(st.file) then
     if not (reaper.file_exists(st.file) and load_file(st.file)) then
       set_status("file not found: " .. st.file)
@@ -5212,6 +5247,7 @@ end
 -- being prepared (AUDITION / PRINT) either.
 function X.request_state(st)
   if type(st) ~= "table" or type(st.file) ~= "string" then return end
+  st.file = X.resolve_ats(st.file)                              -- [PROJECT-FILES]
   if pending then set_status("busy preparing a sound: not following"); return end
   if not X.file_is_open(st.file) and X.any_modified() then
     gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
