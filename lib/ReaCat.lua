@@ -713,6 +713,7 @@ function M.useAdd(rec)
   end
   list[#list + 1] = r
   writeUsage(list)
+  pcall(M.keepInProject)                                               -- the project's ReaCat folder follows at once
   return true
 end
 
@@ -751,8 +752,68 @@ function M.usePrune(exists)
   for _, r in ipairs(list) do
     if exists(r) == false then removed = removed + 1 else kept[#kept + 1] = r end
   end
-  if removed > 0 then writeUsage(kept) end
+  if removed > 0 then writeUsage(kept) pcall(M.keepInProject) end
   return removed
+end
+
+-- ---- the project's own ReaCat folder (23 Dec 2026, his wish of 4 Dec: "a folder ReaCat must be saved with the project, containing the
+-- curves used in the Project"; his choice: only the shapes with a red border). <project folder>/ReaCat/<id>.reacat is a copy of every
+-- catalogue entry whose hash the project uses; a file whose shape is no longer used goes. Written when a use is recorded (useAdd) and by
+-- the ReaCat window (when it starts and when the project is saved); an unsaved project writes nothing. The ReaCat window reads the folder
+-- back (bringFromProject): an entry the catalogue lacks is restored (one deleted on purpose, in _trash, stays deleted).
+M.PROJECT_FOLDER = "ReaCat"
+function M.projectCatDir()
+  if not reaper.EnumProjects then return nil end
+  local r = { pcall(reaper.EnumProjects, -1) }
+  local fn = r[1] and r[3]
+  if type(fn) ~= "string" or fn == "" then return nil end
+  local dir = fn:match("^(.*)[/\\][^/\\]*$")
+  if not dir or dir == "" then return nil end
+  return dir .. "/" .. M.PROJECT_FOLDER
+end
+
+-- Returns written, removed (0, 0 without a project folder).
+function M.keepInProject()
+  local dir = M.projectCatDir()
+  if not dir then return 0, 0 end
+  local used = M.usedHashes()
+  local want, written, removed = {}, 0, 0
+  for _, e in ipairs(M.list()) do
+    if e.hash ~= "" and used[e.hash] then
+      want[e.id] = true
+      local text = M.export(e.id)
+      local p = dir .. "/" .. e.id .. M.EXT
+      if text and readFile(p) ~= text then
+        ensureDir(dir)
+        if writeFile(p, text) then written = written + 1 end
+      end
+    end
+  end
+  for _, f in ipairs(fileNames(dir)) do
+    if not want[idOf(f)] then
+      local text = readFile(dir .. "/" .. f)
+      local e = text and parse(text, true)
+      if e and not (e.hash ~= "" and used[e.hash]) then      -- a used shape the catalogue lacks (not brought back yet) stays
+        if os.remove(dir .. "/" .. f) then removed = removed + 1 end
+      end
+    end
+  end
+  return written, removed
+end
+
+-- Returns how many entries were added to the catalogue.
+function M.bringFromProject()
+  local dir = M.projectCatDir()
+  if not dir then return 0 end
+  local added = 0
+  for _, f in ipairs(fileNames(dir)) do
+    local text = readFile(dir .. "/" .. f)
+    if text then
+      local _, how = M.restore(idOf(f), text)
+      if how == "added" then added = added + 1 end
+    end
+  end
+  return added
 end
 
 -- ---- the places: finding a used place again, and selecting it
